@@ -2103,6 +2103,14 @@ def main():
     mg.add_argument("--dry-run", action="store_true", help="Simulate migration without modifying database")
     mg.add_argument("--db", type=str, default=None, help="Path to SQLite database")
 
+    id_p = subparsers.add_parser("ingest-docs", help="Ingest SUBFOLDERS.md and repository MEMORY.md files into memory.db")
+    id_p.add_argument("--subfolders-only", action="store_true", help="Ingest SUBFOLDERS.md only")
+    id_p.add_argument("--memory-only", action="store_true", help="Ingest repository MEMORY.md files only")
+    id_p.add_argument("--path", type=str, help="Ingest a specific file or directory path")
+    id_p.add_argument("--dry-run", action="store_true", help="Simulate ingestion without writing to SQLite")
+    id_p.add_argument("--no-reindex", action="store_true", help="Skip vector reindexing")
+    id_p.add_argument("--db", type=str, default=None, help="Target SQLite database path")
+
     args = parser.parse_args()
 
     if args.command in ("prefetch", "list"):
@@ -2206,6 +2214,41 @@ def main():
             print(f"\n[MIGRATION COMPLETE] Successfully migrated to v2.1.0.")
             if report["backup_file"]:
                 print(f"Safety backup retained at: {report['backup_file']}")
+    elif args.command == "ingest-docs":
+        from scripts.ingest_curated_docs import (
+            ingest_documentation, discover_memory_files,
+            DEFAULT_SUBFOLDERS_PATH, DEFAULT_WORKSPACE_ROOT
+        )
+        subfolders_file = None
+        memory_files = []
+        if args.path:
+            p = Path(args.path)
+            if p.is_file():
+                if p.name == "SUBFOLDERS.md":
+                    subfolders_file = p
+                else:
+                    memory_files = [p]
+            elif p.is_dir():
+                subfolders_file = p / "SUBFOLDERS.md"
+                memory_files = discover_memory_files(p)
+        elif args.subfolders_only:
+            subfolders_file = DEFAULT_SUBFOLDERS_PATH
+        elif args.memory_only:
+            memory_files = discover_memory_files(DEFAULT_WORKSPACE_ROOT)
+        else:
+            subfolders_file = DEFAULT_SUBFOLDERS_PATH
+            memory_files = discover_memory_files(DEFAULT_WORKSPACE_ROOT)
+
+        res = ingest_documentation(
+            subfolders_file=subfolders_file,
+            memory_files=memory_files,
+            dry_run=args.dry_run,
+            reindex=not args.no_reindex,
+            target_db=args.db
+        )
+        print("\n=== Curated Documentation Ingestion Summary ===")
+        for k, v in res.items():
+            print(f"  {k}: {v}")
     else:
         parser.print_help()
 

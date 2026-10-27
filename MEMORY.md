@@ -131,7 +131,18 @@ Configuration is driven by `/Volumes/Extern2TB/GitHub/agy-memory-engine/.env` wi
     - **Extraction Prompt Hardening**: Tightened LLM learning extraction criteria down to 3 core triggers (user corrections, explicit rules/heuristics, and stable personal preferences), eliminating routine technical debugging noise.
     - **Environment Config Precedence**: Ensured `~/.gemini/memory.env` user configurations cleanly override project-level `.env` defaults in `config.py`.
 
+15. **Curated Documentation Ingestion Pipeline & Tiered Retrieval Hierarchy (`scripts/ingest_curated_docs.py`) (October 2026)**:
+    - **Architectural Motivation**:
+      - While `agy-memory-engine` effectively extracts conversational turns via background workers, older tools, shell utilities, and architectural decisions written outside active interactive chat sessions remained unindexed in `memory.db`.
+      - This led AI agents to reflexively fall back to slow, token-heavy filesystem scans (`find .`, `grep -rn`, `ls -la | grep`), generating noise and ignoring curated catalogs already maintained on disk.
+    - **Implementation**:
+      - Created `scripts/ingest_curated_docs.py` with 1,000-line startup log trimming (`~/Library/Logs/agy_memory_ingest_docs.log`), parsing workspace catalogs (`SUBFOLDERS.md`) and all repository memory documents (`*/MEMORY.md`).
+      - Ingests 28 subfolder catalog entries (`catalog.subfolder.<name>`) and 550+ architectural narratives (`doc.<repo>.<title_slug>`) directly into the SQLite `memories` table with extracted IP addresses, script filenames, CLI tools, and canonical taxonomy categories (`infra`, `software`, `hardware`, `architecture`, `security`, `preferences`).
+      - Integrates with `reconcile_vector_index()` and `drain_vector_jobs()` to immediately index all ingested facts into `vec_memories` via `sqlite-vec` ONNX embeddings and FTS5 BM25 search tables.
+      - Aligned with the global *Tiered Information Retrieval Hierarchy* in `~/.gemini/GEMINI.md` mandating index-first lookups before executing any raw filesystem searches.
+
 ## 📝 Maintenance
+* **2026-10-27**: Added Curated Documentation Ingestion Pipeline (`scripts/ingest_curated_docs.py`), ingested 578 workspace and architectural facts into `memory.db`, synchronized vector store with 439 vector outbox jobs, and established the Tiered Information Retrieval Hierarchy in `~/.gemini/GEMINI.md`.
 * **2026-10-23**: Merged `upstream/main` (2 upstream commits: v2.6.0 continuous automated learnings consolidation into `optimize_db()`, extended ephemeral fact pruning with 14-day grace window, and config precedence hardening).
 * **2026-10-12**: Merged `upstream/main` (4 upstream commits: tightened learning extraction criteria, learnings consolidation, dashboard gzip compression, and local static assets).
 * **2026-10-03**: Merged `upstream/main` (1 upstream commits) via DailyRecon Safe Sync Upstream.
