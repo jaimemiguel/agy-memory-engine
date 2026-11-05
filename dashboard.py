@@ -1284,7 +1284,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     let networkClusterFilter = 'all';
     let networkRelationFilter = 'all';
-    let networkHideRelatedTo = false;
+    let networkHideRelatedTo = (localStorage.getItem('agy_graph_hide_related') !== 'false');
+    let networkSpacing = parseFloat(localStorage.getItem('agy_graph_spacing') || '1.8') || 1.8;
 
     function onNetworkFilterChange() {
       const selC = document.getElementById('sel-network-cluster');
@@ -1297,8 +1298,36 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function toggleHideRelatedTo(checked) {
       networkHideRelatedTo = !!checked;
+      try { localStorage.setItem('agy_graph_hide_related', networkHideRelatedTo ? 'true' : 'false'); } catch (e) {}
       lastRenderedGraphHash = '';
       if (rawData && rawData.links) renderGraph(rawData.links, true);
+    }
+
+    function updateNetworkSpacing(val) {
+      networkSpacing = parseFloat(val) || 1.8;
+      try { localStorage.setItem('agy_graph_spacing', networkSpacing.toString()); } catch (e) {}
+      const lbl = document.getElementById('val-network-spacing');
+      if (lbl) lbl.innerText = networkSpacing.toFixed(1) + 'x';
+      if (networkInstance) {
+        const s = networkSpacing;
+        const intraLen = Math.round(55 * s);
+        const crossLen = Math.round(280 * s);
+        const edgeUpdates = [];
+        if (networkInstance.body && networkInstance.body.data && networkInstance.body.data.edges) {
+          networkInstance.body.data.edges.forEach(edge => {
+            const d1 = (edge.from.split('.')[0] || '').toLowerCase();
+            const d2 = (edge.to.split('.')[0] || '').toLowerCase();
+            const sameDomain = (d1 === d2);
+            edgeUpdates.push({
+              id: edge.id,
+              length: sameDomain ? intraLen : crossLen
+            });
+          });
+          networkInstance.body.data.edges.update(edgeUpdates);
+        }
+        networkInstance.setOptions(getPhysicsOptions(networkSpacing));
+        networkInstance.startSimulation();
+      }
     }
 
     function onProfileChange(val) {
@@ -1811,6 +1840,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 </select>
               </div>
 
+              <div style="display:flex; align-items:center; gap:6px;">
+                <label style="color:var(--text-muted); font-size:0.75rem; font-weight:600;" title="Abstand und Abstoßung zwischen den Themen-Wolken">Spreizung:</label>
+                <input type="range" id="rng-network-spacing" min="0.8" max="3.0" step="0.1" value="${networkSpacing}" oninput="updateNetworkSpacing(this.value)" style="cursor:pointer; width:80px; accent-color:var(--accent);">
+                <span id="val-network-spacing" style="color:var(--text-bright); font-size:0.75rem; font-family:monospace; min-width:32px;">${networkSpacing.toFixed(1)}x</span>
+              </div>
+
               <label style="display:flex; align-items:center; gap:5px; font-size:0.75rem; color:var(--text-bright); cursor:pointer; user-select:none; margin-left:auto;">
                 <input type="checkbox" id="chk-hide-related" ${networkHideRelatedTo ? 'checked' : ''} onchange="toggleHideRelatedTo(this.checked)">
                 Hide generic <code>related_to</code> edges
@@ -1898,6 +1933,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     let networkInstance = null;
 
+    function getPhysicsOptions(spacing) {
+      const s = parseFloat(spacing) || 1.8;
+      return {
+        physics: {
+          solver: 'forceAtlas2Based',
+          stabilization: { iterations: 200, updateInterval: 25 },
+          forceAtlas2Based: {
+            gravitationalConstant: Math.round(-120 * s),
+            centralGravity: Math.max(0.001, +(0.005 / s).toFixed(4)),
+            springLength: Math.round(75 * s),
+            springConstant: 0.08,
+            damping: 0.4,
+            avoidOverlap: 1.0
+          }
+        }
+      };
+    }
+
     function initNetworkGraph(links) {
       const container = document.getElementById('network-graph-canvas');
       if (!container || typeof vis === 'undefined') return;
@@ -1956,14 +2009,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         getOrCreateNode(l.source_id);
         getOrCreateNode(l.target_id);
 
+        const d1 = (l.source_id.split('.')[0] || '').toLowerCase();
+        const d2 = (l.target_id.split('.')[0] || '').toLowerCase();
+        const sameDomain = (d1 === d2);
+
+        const s = networkSpacing || 1.8;
+        const intraLen = Math.round(55 * s);
+        const crossLen = Math.round(280 * s);
+
         edges.push({
           id: 'edge_' + idx,
           from: l.source_id,
           to: l.target_id,
           label: l.relation,
-          font: { color: '#8b949e', size: 10, align: 'middle' },
+          length: sameDomain ? intraLen : crossLen,
+          font: { color: sameDomain ? '#8b949e' : '#484f58', size: 10, align: 'middle' },
           arrows: 'to',
-          color: { color: 'rgba(139, 148, 158, 0.4)', highlight: '#58a6ff' },
+          color: {
+            color: sameDomain ? 'rgba(139, 148, 158, 0.45)' : 'rgba(139, 148, 158, 0.12)',
+            highlight: '#58a6ff'
+          },
           smooth: { enabled: true, type: 'continuous', roundness: 0.2 }
         });
       });
@@ -1979,16 +2044,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       };
 
       const options = {
-        physics: {
-          stabilization: { iterations: 150, updateInterval: 25 },
-          barnesHut: {
-            gravitationalConstant: -3500,
-            centralGravity: 0.25,
-            springLength: 95,
-            springConstant: 0.04,
-            damping: 0.09
-          }
-        },
+        physics: getPhysicsOptions(networkSpacing).physics,
         interaction: {
           hover: true,
           tooltipDelay: 100,
