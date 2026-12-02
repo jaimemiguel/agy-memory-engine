@@ -47,19 +47,14 @@ for l in "${LOG}" "${LOG_DIR}/launchagent_out.log" "${LOG_DIR}/launchagent_err.l
 done
 
 HOSTNAME_LABEL="$(scutil --get HostName 2>/dev/null || hostname -s)"
-CURRENT_UID="$(id -u 2>/dev/null || echo "${UID:-501}")"
 
 # ------------------------------------------------------------------------------
 # 3. Calm Worker Execution
 # ------------------------------------------------------------------------------
 if [ -x "${PYTHON_BIN}" ]; then
-    # When running under macOS cron (outside Aqua GUI), bridge into the user Aqua session.
-    # If already running inside Aqua GUI (e.g. LaunchAgent with XPC_SERVICE_NAME or GUI terminal), execute directly.
-    if [[ "$(uname)" == "Darwin" ]] && [ -z "${XPC_SERVICE_NAME:-}" ] && [ "$(launchctl managername 2>/dev/null)" != "Aqua" ] && [ -n "${CURRENT_UID}" ] && [ "${CURRENT_UID}" -ge 500 ]; then
-        RUNNER_CMD=(launchctl asuser "${CURRENT_UID}" "${PYTHON_BIN}" "${SCRIPT_DIR}/memory_worker.py")
-    else
-        RUNNER_CMD=("${PYTHON_BIN}" "${SCRIPT_DIR}/memory_worker.py")
-    fi
+    # Run memory_worker.py directly; non-root cron cannot switch into the Aqua
+    # audit session via `launchctl asuser` (fails with EPERM).
+    RUNNER_CMD=("${PYTHON_BIN}" "${SCRIPT_DIR}/memory_worker.py")
 
     OUTPUT="$("${RUNNER_CMD[@]}" 2>&1)" || {
         STATUS=$?

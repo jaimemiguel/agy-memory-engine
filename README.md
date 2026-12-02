@@ -301,7 +301,7 @@ cp .env.example .env
 # ==============================================================================
 
 # LLM model used for background memory extraction & consolidation
-AGY_MEMORY_MODEL=gemini-3.8-flash-low
+AGY_MEMORY_MODEL="Gemini 4 Hydrogen (Low)"
 
 # SQLite Database Storage Paths
 AGY_MEMORY_DB=~/.gemini/memory.db

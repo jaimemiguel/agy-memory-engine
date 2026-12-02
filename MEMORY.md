@@ -39,7 +39,7 @@ To avoid the bloat of external vector databases (Qdrant, Milvus, Chroma) and lar
 * **Calm-Memory Debouncer**:
   - `memory_worker.py` runs via crontab (`scripts/cron_runner.sh`) every 5 minutes.
   - Extraction triggers only when a conversation has been idle for 5 minutes (`AGY_MEMORY_INACTIVITY_SECONDS=300`) or hits a 15-minute ceiling (`AGY_MEMORY_MAX_WAIT_SECONDS=900`).
-  - Conversation turns are batched into a single tool-free LLM extraction pass using `gemini-3.8-flash-low`.
+  - Conversation turns are batched into a single tool-free LLM extraction pass using `Gemini 4 Hydrogen (Low)` (configurable via `AGY_MEMORY_MODEL`).
   - Execution runs under `AGY_INTERNAL_INVOCATION=1` with prompt marker guards to prevent recursive agent loops.
 * **Log Management**:
   - `scripts/cron_runner.sh` trims `/Volumes/Extern2TB/GitHub/_Logs/agy-memory-engine/memory_worker_cron.log` to the last 1,000 lines on every invocation.
@@ -158,3 +158,4 @@ Configuration is driven by `/Volumes/Extern2TB/GitHub/agy-memory-engine/.env` wi
 
 ## 📝 Maintenance
 * **2026-11-28**: Merged `upstream/main` (2 upstream commits) via DailyRecon Safe Sync Upstream.
+* **2026-12-02**: Restored `~/.gemini/config/mcp_config.json` (`agy_memory_mcp.py`) and `~/.gemini/config/hooks.json` (`Stop` hook -> `scripts/auto_sync_hook.py`) after the 2026-11-19 CLI config migration cleared them; unloaded `com.antigravity.memory-worker` LaunchAgent (blocked by macOS TCC `Operation not permitted` on `/Volumes/Extern2TB`) and moved the 5-minute `scripts/cron_runner.sh` job back to `crontab` (`*/5 * * * *`, running `memory_worker.py` directly without `launchctl asuser`, which fails with `EPERM` from non-root cron).
